@@ -1,0 +1,220 @@
+param(
+    [switch]$NoPrompt,
+    [string]$SourceFile
+)
+
+$ErrorActionPreference = 'Stop'
+
+function Find-CscPath {
+    $candidates = @(
+        (Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'),
+        (Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe')
+    )
+    foreach ($candidate in $candidates) {
+        if (Test-Path -LiteralPath $candidate) {
+            return $candidate
+        }
+    }
+    throw 'Could not find the built-in .NET Framework compiler (csc.exe).'
+}
+
+function Set-RegistryStringValue {
+    param(
+        [string]$KeyPath,
+        [string]$Name,
+        [string]$Value,
+        [Microsoft.Win32.RegistryValueKind]$Kind = [Microsoft.Win32.RegistryValueKind]::String
+    )
+    $subKeyPath = $KeyPath -replace '^HKCU:\\', ''
+    $regKey = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($subKeyPath)
+    if ($null -eq $regKey) {
+        throw "Could not open registry key: $KeyPath"
+    }
+    try {
+        $regKey.SetValue($Name, $Value, $Kind)
+    }
+    finally {
+        $regKey.Dispose()
+    }
+}
+
+function Set-RegistryDWordValue {
+    param(
+        [string]$KeyPath,
+        [string]$Name,
+        [int]$Value
+    )
+    $subKeyPath = $KeyPath -replace '^HKCU:\\', ''
+    $regKey = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($subKeyPath)
+    if ($null -eq $regKey) {
+        throw "Could not open registry key: $KeyPath"
+    }
+    try {
+        $regKey.SetValue($Name, $Value, [Microsoft.Win32.RegistryValueKind]::DWord)
+    }
+    finally {
+        $regKey.Dispose()
+    }
+}
+
+function Notify-ShellAssociations {
+    if (-not ('PopZipShellNative.Shell32' -as [type])) {
+        Add-Type -Namespace 'PopZipShellNative' -Name 'Shell32' -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("shell32.dll")]
+public static extern void SHChangeNotify(int wEventId, int uFlags, System.IntPtr dwItem1, System.IntPtr dwItem2);
+'@
+    }
+    [PopZipShellNative.Shell32]::SHChangeNotify(0x08000000, 0x0000, [IntPtr]::Zero, [IntPtr]::Zero)
+}
+
+$cscPath = Find-CscPath
+$tempFiles = @()
+
+try {
+    $csPath = $null
+    $localUninstallPs1 = $null
+    $localUninstallCmd = $null
+
+    if (-not [string]::IsNullOrWhiteSpace($SourceFile)) {
+        if (-not (Test-Path -LiteralPath $SourceFile)) {
+            throw "Source file not found: $SourceFile"
+        }
+        $csPath = (Resolve-Path -LiteralPath $SourceFile).Path
+        $srcDir = Split-Path -Parent $csPath
+        $repoGuess = Split-Path -Parent $srcDir
+        if (Test-Path -LiteralPath (Join-Path $repoGuess 'uninstall.ps1')) {
+            $localUninstallPs1 = Join-Path $repoGuess 'uninstall.ps1'
+        }
+        if (Test-Path -LiteralPath (Join-Path $repoGuess 'uninstall.cmd')) {
+            $localUninstallCmd = Join-Path $repoGuess 'uninstall.cmd'
+        }
+    }
+    elseif ($PSScriptRoot -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'src\PopZip.cs'))) {
+        $csPath = Join-Path $PSScriptRoot 'src\PopZip.cs'
+        if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'uninstall.ps1')) {
+            $localUninstallPs1 = Join-Path $PSScriptRoot 'uninstall.ps1'
+        }
+        if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'uninstall.cmd')) {
+            $localUninstallCmd = Join-Path $PSScriptRoot 'uninstall.cmd'
+        }
+    }
+    else {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $baseUrl = 'https://raw.githubusercontent.com/spirouzi/popzip/main'
+        $tempCs = Join-Path $env:TEMP ("PopZip-" + [Guid]::NewGuid().ToString('N') + '.cs')
+        $tempFiles += $tempCs
+        try {
+            Invoke-WebRequest -UseBasicParsing -Uri "$baseUrl/src/PopZip.cs" -OutFile $tempCs
+            $csPath = $tempCs
+        }
+        catch {
+            throw "Could not download src/PopZip.cs from GitHub ($($_.Exception.Message)). If the repository is private, click Code -> Download ZIP on GitHub, extract it, and double-click install.cmd."
+        }
+    }
+
+    $installDir = Join-Path $env:LOCALAPPDATA 'PopZip'
+    if (-not (Test-Path -LiteralPath $installDir)) {
+        New-Item -ItemType Directory -Path $installDir -Force | Out-Null
+    }
+
+    $exePath = Join-Path $installDir 'PopZip.exe'
+    $tempExe = Join-Path $installDir ("PopZip-" + [Guid]::NewGuid().ToString('N') + '.tmp.exe')
+    $tempFiles += $tempExe
+
+    $compileArgs = @(
+        '/nologo',
+        '/target:winexe',
+        '/optimize+',
+        '/platform:anycpu',
+        '/r:System.dll',
+        '/r:System.Core.dll',
+        '/r:System.Drawing.dll',
+        '/r:System.Windows.Forms.dll',
+        '/r:System.IO.Compression.dll',
+        '/r:System.IO.Compression.FileSystem.dll',
+        "/out:$tempExe",
+        $csPath
+    )
+
+    Write-Host 'Building PopZip.exe...'
+    $compileOutput = & $cscPath @compileArgs 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        $details = ($compileOutput | Out-String).Trim()
+        throw "Compilation failed:`n$details"
+    }
+
+    Move-Item -LiteralPath $tempExe -Destination $exePath -Force
+
+    $installedUninstallPs1 = Join-Path $installDir 'uninstall.ps1'
+    $installedUninstallCmd = Join-Path $installDir 'uninstall.cmd'
+
+    if ($localUninstallPs1) {
+        Copy-Item -LiteralPath $localUninstallPs1 -Destination $installedUninstallPs1 -Force
+    }
+    else {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/spirouzi/popzip/main/uninstall.ps1' -OutFile $installedUninstallPs1
+    }
+
+    if ($localUninstallCmd) {
+        Copy-Item -LiteralPath $localUninstallCmd -Destination $installedUninstallCmd -Force
+    }
+
+    foreach ($installedFile in @($exePath, $installedUninstallPs1, $installedUninstallCmd)) {
+        if (Test-Path -LiteralPath $installedFile) {
+            try { Unblock-File -LiteralPath $installedFile -ErrorAction SilentlyContinue } catch {}
+        }
+    }
+
+    Write-Host 'Registering PopZip for .zip files (current user)...'
+
+    $progIdKey = 'HKCU:\Software\Classes\PopZip.ZipFile'
+    Set-RegistryStringValue -KeyPath $progIdKey -Name '' -Value 'ZIP Archive (PopZip)'
+    Set-RegistryStringValue -KeyPath $progIdKey -Name 'FriendlyTypeName' -Value 'ZIP Archive'
+    Set-RegistryStringValue -KeyPath "$progIdKey\DefaultIcon" -Name '' -Value '%SystemRoot%\System32\zipfldr.dll,0' -Kind ([Microsoft.Win32.RegistryValueKind]::ExpandString)
+    Set-RegistryStringValue -KeyPath "$progIdKey\shell\open" -Name '' -Value 'Extract with PopZip'
+    Set-RegistryStringValue -KeyPath "$progIdKey\shell\open" -Name 'FriendlyAppName' -Value 'PopZip'
+    Set-RegistryStringValue -KeyPath "$progIdKey\shell\open\command" -Name '' -Value "`"$exePath`" `"%1`""
+
+    $appKey = 'HKCU:\Software\Classes\Applications\PopZip.exe'
+    Set-RegistryStringValue -KeyPath $appKey -Name 'FriendlyAppName' -Value 'PopZip'
+    Set-RegistryStringValue -KeyPath "$appKey\SupportedTypes" -Name '.zip' -Value ''
+    Set-RegistryStringValue -KeyPath "$appKey\shell\open\command" -Name '' -Value "`"$exePath`" `"%1`""
+
+    Set-RegistryStringValue -KeyPath 'HKCU:\Software\Classes\.zip\OpenWithProgids' -Name 'PopZip.ZipFile' -Value ''
+
+    $capKey = 'HKCU:\Software\PopZip\Capabilities'
+    Set-RegistryStringValue -KeyPath $capKey -Name 'ApplicationName' -Value 'PopZip'
+    Set-RegistryStringValue -KeyPath $capKey -Name 'ApplicationDescription' -Value 'Double-click to unzip files like macOS Archive Utility.'
+    Set-RegistryStringValue -KeyPath "$capKey\FileAssociations" -Name '.zip' -Value 'PopZip.ZipFile'
+
+    Set-RegistryStringValue -KeyPath 'HKCU:\Software\RegisteredApplications' -Name 'PopZip' -Value 'Software\PopZip\Capabilities'
+
+    $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PopZip'
+    Set-RegistryStringValue -KeyPath $uninstallKey -Name 'DisplayName' -Value 'PopZip'
+    Set-RegistryStringValue -KeyPath $uninstallKey -Name 'Publisher' -Value 'spirouzi'
+    Set-RegistryStringValue -KeyPath $uninstallKey -Name 'DisplayVersion' -Value '0.1.0'
+    Set-RegistryStringValue -KeyPath $uninstallKey -Name 'InstallLocation' -Value $installDir
+    Set-RegistryStringValue -KeyPath $uninstallKey -Name 'DisplayIcon' -Value "$env:SystemRoot\System32\zipfldr.dll,0"
+    Set-RegistryStringValue -KeyPath $uninstallKey -Name 'UninstallString' -Value "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$installedUninstallPs1`""
+    Set-RegistryDWordValue -KeyPath $uninstallKey -Name 'NoModify' -Value 1
+    Set-RegistryDWordValue -KeyPath $uninstallKey -Name 'NoRepair' -Value 1
+
+    Notify-ShellAssociations
+
+    Write-Host ''
+    Write-Host "PopZip installed to: $exePath"
+    Write-Host ''
+    Write-Host 'One quick Windows step to make it your default for .zip files:'
+    Write-Host '  1. Right-click any .zip file'
+    Write-Host '  2. Click Open with -> Choose another app'
+    Write-Host '  3. Select PopZip and click Always'
+    Write-Host ''
+}
+finally {
+    foreach ($tmp in $tempFiles) {
+        if (Test-Path -LiteralPath $tmp) {
+            Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
