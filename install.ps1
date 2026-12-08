@@ -58,13 +58,13 @@ function Set-RegistryDWordValue {
 }
 
 function Notify-ShellAssociations {
-    if (-not ('PopZipShellNative.Shell32' -as [type])) {
-        Add-Type -Namespace 'PopZipShellNative' -Name 'Shell32' -MemberDefinition @'
+    if (-not ('ClickZipShellNative.Shell32' -as [type])) {
+        Add-Type -Namespace 'ClickZipShellNative' -Name 'Shell32' -MemberDefinition @'
 [System.Runtime.InteropServices.DllImport("shell32.dll")]
 public static extern void SHChangeNotify(int wEventId, int uFlags, System.IntPtr dwItem1, System.IntPtr dwItem2);
 '@
     }
-    [PopZipShellNative.Shell32]::SHChangeNotify(0x08000000, 0x0000, [IntPtr]::Zero, [IntPtr]::Zero)
+    [ClickZipShellNative.Shell32]::SHChangeNotify(0x08000000, 0x0000, [IntPtr]::Zero, [IntPtr]::Zero)
 }
 
 $cscPath = Find-CscPath
@@ -89,8 +89,8 @@ try {
             $localUninstallCmd = Join-Path $repoGuess 'uninstall.cmd'
         }
     }
-    elseif ($PSScriptRoot -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'src\PopZip.cs'))) {
-        $csPath = Join-Path $PSScriptRoot 'src\PopZip.cs'
+    elseif ($PSScriptRoot -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'src\ClickZip.cs'))) {
+        $csPath = Join-Path $PSScriptRoot 'src\ClickZip.cs'
         if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'uninstall.ps1')) {
             $localUninstallPs1 = Join-Path $PSScriptRoot 'uninstall.ps1'
         }
@@ -100,25 +100,25 @@ try {
     }
     else {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        $baseUrl = 'https://raw.githubusercontent.com/spirouzi/popzip/main'
-        $tempCs = Join-Path $env:TEMP ("PopZip-" + [Guid]::NewGuid().ToString('N') + '.cs')
+        $baseUrl = 'https://raw.githubusercontent.com/spirouzi/clickzip/main'
+        $tempCs = Join-Path $env:TEMP ("ClickZip-" + [Guid]::NewGuid().ToString('N') + '.cs')
         $tempFiles += $tempCs
         try {
-            Invoke-WebRequest -UseBasicParsing -Uri "$baseUrl/src/PopZip.cs" -OutFile $tempCs
+            Invoke-WebRequest -UseBasicParsing -Uri "$baseUrl/src/ClickZip.cs" -OutFile $tempCs
             $csPath = $tempCs
         }
         catch {
-            throw "Could not download src/PopZip.cs from GitHub ($($_.Exception.Message)). If the repository is private, click Code -> Download ZIP on GitHub, extract it, and double-click install.cmd."
+            throw "Could not download src/ClickZip.cs from GitHub ($($_.Exception.Message)). If the repository is private, click Code -> Download ZIP on GitHub, extract it, and double-click install.cmd."
         }
     }
 
-    $installDir = Join-Path $env:LOCALAPPDATA 'PopZip'
+    $installDir = Join-Path $env:LOCALAPPDATA 'ClickZip'
     if (-not (Test-Path -LiteralPath $installDir)) {
         New-Item -ItemType Directory -Path $installDir -Force | Out-Null
     }
 
-    $exePath = Join-Path $installDir 'PopZip.exe'
-    $tempExe = Join-Path $installDir ("PopZip-" + [Guid]::NewGuid().ToString('N') + '.tmp.exe')
+    $exePath = Join-Path $installDir 'ClickZip.exe'
+    $tempExe = Join-Path $installDir ("ClickZip-" + [Guid]::NewGuid().ToString('N') + '.tmp.exe')
     $tempFiles += $tempExe
 
     $compileArgs = @(
@@ -136,7 +136,7 @@ try {
         $csPath
     )
 
-    Write-Host 'Building PopZip.exe...'
+    Write-Host 'Building ClickZip.exe...'
     $compileOutput = & $cscPath @compileArgs 2>&1
     if ($LASTEXITCODE -ne 0) {
         $details = ($compileOutput | Out-String).Trim()
@@ -153,7 +153,7 @@ try {
     }
     else {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/spirouzi/popzip/main/uninstall.ps1' -OutFile $installedUninstallPs1
+        Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/spirouzi/clickzip/main/uninstall.ps1' -OutFile $installedUninstallPs1
     }
 
     if ($localUninstallCmd) {
@@ -166,32 +166,32 @@ try {
         }
     }
 
-    Write-Host 'Registering PopZip for .zip files (current user)...'
+    Write-Host 'Registering ClickZip for .zip files (current user)...'
 
-    $progIdKey = 'HKCU:\Software\Classes\PopZip.ZipFile'
-    Set-RegistryStringValue -KeyPath $progIdKey -Name '' -Value 'ZIP Archive (PopZip)'
+    $progIdKey = 'HKCU:\Software\Classes\ClickZip.ZipFile'
+    Set-RegistryStringValue -KeyPath $progIdKey -Name '' -Value 'ZIP Archive (ClickZip)'
     Set-RegistryStringValue -KeyPath $progIdKey -Name 'FriendlyTypeName' -Value 'ZIP Archive'
     Set-RegistryStringValue -KeyPath "$progIdKey\DefaultIcon" -Name '' -Value '%SystemRoot%\System32\zipfldr.dll,0' -Kind ([Microsoft.Win32.RegistryValueKind]::ExpandString)
-    Set-RegistryStringValue -KeyPath "$progIdKey\shell\open" -Name '' -Value 'Extract with PopZip'
-    Set-RegistryStringValue -KeyPath "$progIdKey\shell\open" -Name 'FriendlyAppName' -Value 'PopZip'
+    Set-RegistryStringValue -KeyPath "$progIdKey\shell\open" -Name '' -Value 'Extract with ClickZip'
+    Set-RegistryStringValue -KeyPath "$progIdKey\shell\open" -Name 'FriendlyAppName' -Value 'ClickZip'
     Set-RegistryStringValue -KeyPath "$progIdKey\shell\open\command" -Name '' -Value "`"$exePath`" `"%1`""
 
-    $appKey = 'HKCU:\Software\Classes\Applications\PopZip.exe'
-    Set-RegistryStringValue -KeyPath $appKey -Name 'FriendlyAppName' -Value 'PopZip'
+    $appKey = 'HKCU:\Software\Classes\Applications\ClickZip.exe'
+    Set-RegistryStringValue -KeyPath $appKey -Name 'FriendlyAppName' -Value 'ClickZip'
     Set-RegistryStringValue -KeyPath "$appKey\SupportedTypes" -Name '.zip' -Value ''
     Set-RegistryStringValue -KeyPath "$appKey\shell\open\command" -Name '' -Value "`"$exePath`" `"%1`""
 
-    Set-RegistryStringValue -KeyPath 'HKCU:\Software\Classes\.zip\OpenWithProgids' -Name 'PopZip.ZipFile' -Value ''
+    Set-RegistryStringValue -KeyPath 'HKCU:\Software\Classes\.zip\OpenWithProgids' -Name 'ClickZip.ZipFile' -Value ''
 
-    $capKey = 'HKCU:\Software\PopZip\Capabilities'
-    Set-RegistryStringValue -KeyPath $capKey -Name 'ApplicationName' -Value 'PopZip'
+    $capKey = 'HKCU:\Software\ClickZip\Capabilities'
+    Set-RegistryStringValue -KeyPath $capKey -Name 'ApplicationName' -Value 'ClickZip'
     Set-RegistryStringValue -KeyPath $capKey -Name 'ApplicationDescription' -Value 'Double-click to unzip files like macOS Archive Utility.'
-    Set-RegistryStringValue -KeyPath "$capKey\FileAssociations" -Name '.zip' -Value 'PopZip.ZipFile'
+    Set-RegistryStringValue -KeyPath "$capKey\FileAssociations" -Name '.zip' -Value 'ClickZip.ZipFile'
 
-    Set-RegistryStringValue -KeyPath 'HKCU:\Software\RegisteredApplications' -Name 'PopZip' -Value 'Software\PopZip\Capabilities'
+    Set-RegistryStringValue -KeyPath 'HKCU:\Software\RegisteredApplications' -Name 'ClickZip' -Value 'Software\ClickZip\Capabilities'
 
-    $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PopZip'
-    Set-RegistryStringValue -KeyPath $uninstallKey -Name 'DisplayName' -Value 'PopZip'
+    $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ClickZip'
+    Set-RegistryStringValue -KeyPath $uninstallKey -Name 'DisplayName' -Value 'ClickZip'
     Set-RegistryStringValue -KeyPath $uninstallKey -Name 'Publisher' -Value 'spirouzi'
     Set-RegistryStringValue -KeyPath $uninstallKey -Name 'DisplayVersion' -Value '0.1.0'
     Set-RegistryStringValue -KeyPath $uninstallKey -Name 'InstallLocation' -Value $installDir
@@ -203,12 +203,12 @@ try {
     Notify-ShellAssociations
 
     Write-Host ''
-    Write-Host "PopZip installed to: $exePath"
+    Write-Host "ClickZip installed to: $exePath"
     Write-Host ''
     Write-Host 'One quick Windows step to make it your default for .zip files:'
     Write-Host '  1. Right-click any .zip file'
     Write-Host '  2. Click Open with -> Choose another app'
-    Write-Host '  3. Select PopZip and click Always'
+    Write-Host '  3. Select ClickZip and click Always'
     Write-Host ''
 }
 finally {

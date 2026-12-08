@@ -1,4 +1,4 @@
-# PopZip
+# ClickZip
 
 Double-click to unzip `.zip` files on Windows 10/11, just like macOS Archive Utility.
 
@@ -22,24 +22,24 @@ Double-click to unzip `.zip` files on Windows 10/11, just like macOS Archive Uti
 ### Option B: One-line PowerShell install (when the repo is public)
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/spirouzi/popzip/main/install.ps1 | iex"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/spirouzi/clickzip/main/install.ps1 | iex"
 ```
 
-### Make PopZip the default for `.zip` files (one-time Windows step)
+### Make ClickZip the default for `.zip` files (one-time Windows step)
 
 1. Right-click any `.zip` file in File Explorer.
 2. Click **Open with -> Choose another app**.
-3. Select **PopZip** and click **Always**.
+3. Select **ClickZip** and click **Always**.
 
-*(You can also set it anytime in **Windows Settings -> Apps -> Default apps -> PopZip**.)*
+*(You can also set it anytime in **Windows Settings -> Apps -> Default apps -> ClickZip**.)*
 
 ## Uninstall
 
-- Open **Windows Settings -> Apps -> Installed apps**, search for **PopZip**, and click **Uninstall**, **or**
+- Open **Windows Settings -> Apps -> Installed apps**, search for **ClickZip**, and click **Uninstall**, **or**
 - Double-click **`uninstall.cmd`** in this repo.
 
 To switch `.zip` files back to Windows' built-in viewer afterward, right-click any `.zip` -> **Open with -> Choose another app -> File Explorer -> Always**.
 
 ## Why it builds locally
 
-Downloading a pre-built `.exe` from GitHub triggers a Windows Defender SmartScreen warning unless the binary is paid-code-signed every year. Instead, `install.cmd` compiles [`src/PopZip.cs`](src/PopZip.cs) locally on your PC using the `.NET Framework` compiler already built into Windows — so the compiled `PopZip.exe` itself has no SmartScreen warning, needs no extra runtime downloads, and you can read the entire app in one file before running it.
+Downloading a pre-built `.exe` from GitHub triggers a Windows Defender SmartScreen warning unless the binary is paid-code-signed every year. Instead, `install.cmd` compiles [`src/ClickZip.cs`](src/ClickZip.cs) locally on your PC using the `.NET Framework` compiler already built into Windows — so the compiled `ClickZip.exe` itself has no SmartScreen warning, needs no extra runtime downloads, and you can read the entire app in one file before running it.

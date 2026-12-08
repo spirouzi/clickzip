@@ -25,31 +25,31 @@ function Remove-RegistryPropertyIfPresent {
 }
 
 function Notify-ShellAssociations {
-    if (-not ('PopZipShellNative.Shell32' -as [type])) {
-        Add-Type -Namespace 'PopZipShellNative' -Name 'Shell32' -MemberDefinition @'
+    if (-not ('ClickZipShellNative.Shell32' -as [type])) {
+        Add-Type -Namespace 'ClickZipShellNative' -Name 'Shell32' -MemberDefinition @'
 [System.Runtime.InteropServices.DllImport("shell32.dll")]
 public static extern void SHChangeNotify(int wEventId, int uFlags, System.IntPtr dwItem1, System.IntPtr dwItem2);
 '@
     }
-    [PopZipShellNative.Shell32]::SHChangeNotify(0x08000000, 0x0000, [IntPtr]::Zero, [IntPtr]::Zero)
+    [ClickZipShellNative.Shell32]::SHChangeNotify(0x08000000, 0x0000, [IntPtr]::Zero, [IntPtr]::Zero)
 }
 
-Write-Host 'Removing PopZip registry entries...'
+Write-Host 'Removing ClickZip registry entries...'
 
-Remove-RegistryTree -KeyPath 'HKCU:\Software\Classes\PopZip.ZipFile'
-Remove-RegistryTree -KeyPath 'HKCU:\Software\Classes\Applications\PopZip.exe'
-Remove-RegistryPropertyIfPresent -KeyPath 'HKCU:\Software\Classes\.zip\OpenWithProgids' -PropertyName 'PopZip.ZipFile'
-Remove-RegistryTree -KeyPath 'HKCU:\Software\PopZip'
-Remove-RegistryPropertyIfPresent -KeyPath 'HKCU:\Software\RegisteredApplications' -PropertyName 'PopZip'
-Remove-RegistryTree -KeyPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PopZip'
+Remove-RegistryTree -KeyPath 'HKCU:\Software\Classes\ClickZip.ZipFile'
+Remove-RegistryTree -KeyPath 'HKCU:\Software\Classes\Applications\ClickZip.exe'
+Remove-RegistryPropertyIfPresent -KeyPath 'HKCU:\Software\Classes\.zip\OpenWithProgids' -PropertyName 'ClickZip.ZipFile'
+Remove-RegistryTree -KeyPath 'HKCU:\Software\ClickZip'
+Remove-RegistryPropertyIfPresent -KeyPath 'HKCU:\Software\RegisteredApplications' -PropertyName 'ClickZip'
+Remove-RegistryTree -KeyPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ClickZip'
 
 Notify-ShellAssociations
 
-$installDir = Join-Path $env:LOCALAPPDATA 'PopZip'
+$installDir = Join-Path $env:LOCALAPPDATA 'ClickZip'
 if (Test-Path -LiteralPath $installDir) {
-    $exePath = Join-Path $installDir 'PopZip.exe'
+    $exePath = Join-Path $installDir 'ClickZip.exe'
     try {
-        Get-Process -Name 'PopZip' -ErrorAction SilentlyContinue | Where-Object {
+        Get-Process -Name 'ClickZip' -ErrorAction SilentlyContinue | Where-Object {
             $_.Path -and [string]::Equals($_.Path, $exePath, [System.StringComparison]::OrdinalIgnoreCase)
         } | ForEach-Object {
             Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
@@ -79,6 +79,6 @@ if (Test-Path -LiteralPath $installDir) {
 }
 
 Write-Host ''
-Write-Host 'PopZip has been uninstalled.'
+Write-Host 'ClickZip has been uninstalled.'
 Write-Host 'If .zip files still ask which app to use, right-click any .zip -> Open with -> Choose another app -> File Explorer -> Always.'
 Write-Host ''

@@ -14,7 +14,7 @@ using Microsoft.Win32.SafeHandles;
 
 [assembly: TargetFramework(".NETFramework,Version=v4.7.2")]
 
-namespace PopZip
+namespace ClickZip
 {
     internal static class Program
     {
@@ -54,17 +54,17 @@ namespace PopZip
             {
                 if (noUi)
                 {
-                    Console.Error.WriteLine("Usage: PopZip.exe [--no-ui] <archive.zip> [...]");
+                    Console.Error.WriteLine("Usage: ClickZip.exe [--no-ui] <archive.zip> [...]");
                     return 2;
                 }
 
                 MessageBox.Show(
-                    "PopZip is installed and ready.\n\n" +
+                    "ClickZip is installed and ready.\n\n" +
                     "To extract .zip files by double-clicking:\n" +
                     "1. Right-click any .zip file\n" +
                     "2. Click Open with -> Choose another app\n" +
-                    "3. Select PopZip and click Always",
-                    "PopZip",
+                    "3. Select ClickZip and click Always",
+                    "ClickZip",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
                 return 0;
@@ -202,7 +202,7 @@ namespace PopZip
             {
                 MessageBox.Show(
                     FormatFriendlyError(workerError),
-                    "PopZip",
+                    "ClickZip",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Warning);
                 return 1;
@@ -213,7 +213,7 @@ namespace PopZip
 
         private static string FormatFriendlyError(Exception ex)
         {
-            if (ex is PopZipUserException)
+            if (ex is ClickZipUserException)
             {
                 return ex.Message;
             }
@@ -229,9 +229,9 @@ namespace PopZip
         }
     }
 
-    internal sealed class PopZipUserException : Exception
+    internal sealed class ClickZipUserException : Exception
     {
-        public PopZipUserException(string message) : base(message)
+        public ClickZipUserException(string message) : base(message)
         {
         }
     }
@@ -360,7 +360,7 @@ namespace PopZip
             MinimizeBox = false;
             ShowInTaskbar = true;
             StartPosition = FormStartPosition.CenterScreen;
-            Text = "PopZip";
+            Text = "ClickZip";
             ClientSize = new Size(376, 114);
 
             titleLabel = new Label();
@@ -527,7 +527,7 @@ namespace PopZip
             string extZipPath = ToExtendedPath(fullZipPath);
             if (!File.Exists(extZipPath))
             {
-                throw new PopZipUserException("Could not find the zip file.");
+                throw new ClickZipUserException("Could not find the zip file.");
             }
 
             string parentDir = Path.GetDirectoryName(fullZipPath);
@@ -540,7 +540,7 @@ namespace PopZip
             string zipStem = SanitizeSegment(rawStem, "Archive");
 
             byte[] zoneBytes = ReadZoneIdentifier(fullZipPath);
-            string stagingDir = Path.Combine(parentDir, ".popzip-tmp-" + Guid.NewGuid().ToString("N"));
+            string stagingDir = Path.Combine(parentDir, ".clickzip-tmp-" + Guid.NewGuid().ToString("N"));
 
             try
             {
@@ -622,8 +622,8 @@ namespace PopZip
 
                     if (IsZipEncrypted(fullZipPath, false))
                     {
-                        throw new PopZipUserException(
-                            "This zip file is password-protected. PopZip only extracts regular .zip files - right-click it and use Open with -> Windows Explorer or 7-Zip.");
+                        throw new ClickZipUserException(
+                            "This zip file is password-protected. ClickZip only extracts regular .zip files - right-click it and use Open with -> Windows Explorer or 7-Zip.");
                     }
 
                     ExtractLayout layout = DetermineLayout(meaningful, distinctTop);
@@ -883,8 +883,8 @@ namespace PopZip
             {
                 if (IsZipEncrypted(fullZipPath, true))
                 {
-                    throw new PopZipUserException(
-                        "This zip file is password-protected. PopZip only extracts regular .zip files - right-click it and use Open with -> Windows Explorer or 7-Zip.");
+                    throw new ClickZipUserException(
+                        "This zip file is password-protected. ClickZip only extracts regular .zip files - right-click it and use Open with -> Windows Explorer or 7-Zip.");
                 }
                 throw;
             }
@@ -892,8 +892,8 @@ namespace PopZip
             {
                 if (IsZipEncrypted(fullZipPath, true))
                 {
-                    throw new PopZipUserException(
-                        "This zip file is password-protected. PopZip only extracts regular .zip files - right-click it and use Open with -> Windows Explorer or 7-Zip.");
+                    throw new ClickZipUserException(
+                        "This zip file is password-protected. ClickZip only extracts regular .zip files - right-click it and use Open with -> Windows Explorer or 7-Zip.");
                 }
                 throw;
             }

@@ -8,7 +8,7 @@ Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$csPath = Join-Path $repoRoot 'src\PopZip.cs'
+$csPath = Join-Path $repoRoot 'src\ClickZip.cs'
 $installPs1 = Join-Path $repoRoot 'install.ps1'
 $uninstallPs1 = Join-Path $repoRoot 'uninstall.ps1'
 
@@ -21,8 +21,8 @@ if (-not $cscPath) {
     throw 'csc.exe not found.'
 }
 
-if (-not ('PopZipTestWin32.FsHelper' -as [type])) {
-    Add-Type -Namespace 'PopZipTestWin32' -Name 'FsHelper' -MemberDefinition @'
+if (-not ('ClickZipTestWin32.FsHelper' -as [type])) {
+    Add-Type -Namespace 'ClickZipTestWin32' -Name 'FsHelper' -MemberDefinition @'
 [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
 private static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFileW(
     string lpFileName, uint dwDesiredAccess, uint dwShareMode, System.IntPtr lpSecurityAttributes,
@@ -43,10 +43,10 @@ public static string ReadUtf8LongPath(string path) {
 '@
 }
 
-$workRoot = Join-Path $env:TEMP ("popzip-test-" + [Guid]::NewGuid().ToString('N'))
+$workRoot = Join-Path $env:TEMP ("clickzip-test-" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $workRoot -Force | Out-Null
 
-$testExe = Join-Path $workRoot 'PopZip.exe'
+$testExe = Join-Path $workRoot 'ClickZip.exe'
 $passed = 0
 $failed = 0
 
@@ -98,7 +98,7 @@ function New-TestZip {
     }
 }
 
-function Invoke-PopZip {
+function Invoke-ClickZip {
     param(
         [string]$ExePath,
         [string[]]$Arguments
@@ -139,7 +139,7 @@ function Run-Test {
 }
 
 try {
-    Write-Host "Compiling PopZip.cs with $cscPath..."
+    Write-Host "Compiling ClickZip.cs with $cscPath..."
     $compileOut = & $cscPath '/nologo' '/target:winexe' '/optimize+' '/platform:anycpu' `
         '/r:System.dll' '/r:System.Core.dll' '/r:System.Drawing.dll' '/r:System.Windows.Forms.dll' `
         '/r:System.IO.Compression.dll' '/r:System.IO.Compression.FileSystem.dll' `
@@ -147,7 +147,7 @@ try {
     if ($LASTEXITCODE -ne 0) {
         throw "Compile error:`n$($compileOut | Out-String)"
     }
-    Assert-True (Test-Path -LiteralPath $testExe) 'Compiled test PopZip.exe exists'
+    Assert-True (Test-Path -LiteralPath $testExe) 'Compiled test ClickZip.exe exists'
 
     Run-Test '01_SingleTopFolder' {
         param($dir)
@@ -156,7 +156,7 @@ try {
             'project/hello.txt' = 'hi'
             'project/sub/a.txt' = 'nested'
         }
-        $res = Invoke-PopZip -ExePath $testExe -Arguments @('--no-ui', $zip)
+        $res = Invoke-ClickZip -ExePath $testExe -Arguments @('--no-ui', $zip)
         Assert-True ($res.ExitCode -eq 0) "ExitCode=$($res.ExitCode) Err=$($res.StdErr)"
         Assert-True (Test-Path -LiteralPath (Join-Path $dir 'project\hello.txt')) 'project/hello.txt exists'
         Assert-True (Test-Path -LiteralPath (Join-Path $dir 'project\sub\a.txt')) 'project/sub/a.txt exists'
@@ -170,7 +170,7 @@ try {
             'onlyfiles/a.txt' = 'alpha'
             'onlyfiles/b.txt' = 'beta'
         }
-        $res = Invoke-PopZip -ExePath $testExe -Arguments @('--no-ui', $zip)
+        $res = Invoke-ClickZip -ExePath $testExe -Arguments @('--no-ui', $zip)
         Assert-True ($res.ExitCode -eq 0) "ExitCode=$($res.ExitCode)"
         Assert-True (Test-Path -LiteralPath (Join-Path $dir 'onlyfiles\a.txt')) 'onlyfiles/a.txt exists'
         Assert-True (Test-Path -LiteralPath (Join-Path $dir 'onlyfiles\b.txt')) 'onlyfiles/b.txt exists'
@@ -186,7 +186,7 @@ try {
             '__MACOSX/._design' = 'appledouble'
             '.DS_Store' = 'finder'
         }
-        $res = Invoke-PopZip -ExePath $testExe -Arguments @('--no-ui', $zip)
+        $res = Invoke-ClickZip -ExePath $testExe -Arguments @('--no-ui', $zip)
         Assert-True ($res.ExitCode -eq 0) "ExitCode=$($res.ExitCode)"
         Assert-True (Test-Path -LiteralPath (Join-Path $dir 'design\hero.png')) 'design/hero.png extracted directly'
         Assert-True (-not (Test-Path -LiteralPath (Join-Path $dir '__MACOSX'))) 'No __MACOSX created'
@@ -202,7 +202,7 @@ try {
             'b.txt' = '2'
             'sub/c.txt' = '3'
         }
-        $res = Invoke-PopZip -ExePath $testExe -Arguments @('--no-ui', $zip)
+        $res = Invoke-ClickZip -ExePath $testExe -Arguments @('--no-ui', $zip)
         Assert-True ($res.ExitCode -eq 0) "ExitCode=$($res.ExitCode)"
         Assert-True (Test-Path -LiteralPath (Join-Path $dir 'loose-assets\a.txt')) 'loose-assets/a.txt exists'
         Assert-True (Test-Path -LiteralPath (Join-Path $dir 'loose-assets\b.txt')) 'loose-assets/b.txt exists'
@@ -215,7 +215,7 @@ try {
         New-TestZip -ZipPath $zip -Files @{
             'readme.txt' = 'hello world'
         }
-        $res = Invoke-PopZip -ExePath $testExe -Arguments @('--no-ui', $zip)
+        $res = Invoke-ClickZip -ExePath $testExe -Arguments @('--no-ui', $zip)
         Assert-True ($res.ExitCode -eq 0) "ExitCode=$($res.ExitCode)"
         $extracted = Join-Path $dir 'readme.txt'
         Assert-True (Test-Path -LiteralPath $extracted) 'readme.txt extracted directly'
@@ -231,12 +231,12 @@ try {
         $zip = Join-Path $dir 'project.zip'
         New-TestZip -ZipPath $zip -Files @{ 'project/new.txt' = 'v2' }
 
-        $res1 = Invoke-PopZip -ExePath $testExe -Arguments @('--no-ui', $zip)
+        $res1 = Invoke-ClickZip -ExePath $testExe -Arguments @('--no-ui', $zip)
         Assert-True ($res1.ExitCode -eq 0) 'First extract ok'
         Assert-True (Test-Path -LiteralPath (Join-Path $dir 'project 2\new.txt')) 'project 2 created'
         Assert-True ((Get-Content -LiteralPath (Join-Path $origDir 'original.txt') -Raw) -eq 'keep me') 'original untouched'
 
-        $res2 = Invoke-PopZip -ExePath $testExe -Arguments @('--no-ui', $zip)
+        $res2 = Invoke-ClickZip -ExePath $testExe -Arguments @('--no-ui', $zip)
         Assert-True ($res2.ExitCode -eq 0) 'Second extract ok'
         Assert-True (Test-Path -LiteralPath (Join-Path $dir 'project 3\new.txt')) 'project 3 created'
     }
@@ -249,7 +249,7 @@ try {
         $zip = Join-Path $dir 'single.zip'
         New-TestZip -ZipPath $zip -Files @{ 'readme.txt' = 'new' }
 
-        $res = Invoke-PopZip -ExePath $testExe -Arguments @('--no-ui', $zip)
+        $res = Invoke-ClickZip -ExePath $testExe -Arguments @('--no-ui', $zip)
         Assert-True ($res.ExitCode -eq 0) 'Extract ok'
         Assert-True ((Get-Content -LiteralPath $origFile -Raw) -eq 'original') 'original file untouched'
         $copy2 = Join-Path $dir 'readme 2.txt'
@@ -264,7 +264,7 @@ try {
         $zip = Join-Path $subDir 'my zip.zip'
         New-TestZip -ZipPath $zip -Files @{ 'a.txt' = 'ok'; 'b.txt' = 'ok2' }
 
-        $res = Invoke-PopZip -ExePath $testExe -Arguments @('--no-ui', $zip)
+        $res = Invoke-ClickZip -ExePath $testExe -Arguments @('--no-ui', $zip)
         Assert-True ($res.ExitCode -eq 0) "ExitCode=$($res.ExitCode)"
         Assert-True (Test-Path -LiteralPath (Join-Path $subDir 'my zip\a.txt')) 'Extracted cleanly inside path with spaces & &'
     }
@@ -282,7 +282,7 @@ try {
         $zip = Join-Path $dir 'unicode.zip'
         New-TestZip -ZipPath $zip -Files @{ $entryPath = 'bonjour' }
 
-        $res = Invoke-PopZip -ExePath $testExe -Arguments @('--no-ui', $zip)
+        $res = Invoke-ClickZip -ExePath $testExe -Arguments @('--no-ui', $zip)
         Assert-True ($res.ExitCode -eq 0) "ExitCode=$($res.ExitCode) Err=$($res.StdErr)"
         $expected = Join-Path (Join-Path $dir $folder) $fileName
         Assert-True (Test-Path -LiteralPath $expected) "Unicode file exists: $expected"
@@ -293,13 +293,13 @@ try {
         param($dir)
         $emptyZip = Join-Path $dir 'blank.zip'
         New-TestZip -ZipPath $emptyZip -Files @{}
-        $res1 = Invoke-PopZip -ExePath $testExe -Arguments @('--no-ui', $emptyZip)
+        $res1 = Invoke-ClickZip -ExePath $testExe -Arguments @('--no-ui', $emptyZip)
         Assert-True ($res1.ExitCode -eq 0) 'Empty zip extract ok'
         Assert-True (Test-Path -LiteralPath (Join-Path $dir 'blank') -PathType Container) 'blank folder created'
 
         $subZip = Join-Path $dir 'with-empty-dir.zip'
         New-TestZip -ZipPath $subZip -EmptyDirs @('box/', 'box/empty_sub/') -Files @{ 'box/file.txt' = 'x' }
-        $res2 = Invoke-PopZip -ExePath $testExe -Arguments @('--no-ui', $subZip)
+        $res2 = Invoke-ClickZip -ExePath $testExe -Arguments @('--no-ui', $subZip)
         Assert-True ($res2.ExitCode -eq 0) 'Subdir zip extract ok'
         Assert-True (Test-Path -LiteralPath (Join-Path $dir 'box\empty_sub') -PathType Container) 'empty_sub preserved'
     }
@@ -311,11 +311,11 @@ try {
         $zip = Join-Path $sub 'evil.zip'
         New-TestZip -ZipPath $zip -Files @{ '../../escaped.txt' = 'pwned' }
 
-        $res = Invoke-PopZip -ExePath $testExe -Arguments @('--no-ui', $zip)
+        $res = Invoke-ClickZip -ExePath $testExe -Arguments @('--no-ui', $zip)
         Assert-True ($res.ExitCode -ne 0) 'Zip Slip returned non-zero exit code'
         Assert-True (-not (Test-Path -LiteralPath (Join-Path $dir 'escaped.txt'))) 'escaped.txt was NOT created outside'
         Assert-True (-not (Test-Path -LiteralPath (Join-Path $workRoot 'escaped.txt'))) 'escaped.txt not in parent'
-        $tmpDirs = Get-ChildItem -LiteralPath $sub -Directory -Force | Where-Object { $_.Name -like '.popzip-tmp-*' }
+        $tmpDirs = Get-ChildItem -LiteralPath $sub -Directory -Force | Where-Object { $_.Name -like '.clickzip-tmp-*' }
         Assert-True ($tmpDirs.Count -eq 0) 'Zero staging dirs left behind'
     }
 
@@ -324,9 +324,9 @@ try {
         $zip = Join-Path $dir 'broken.zip'
         [System.IO.File]::WriteAllBytes($zip, [byte[]](1, 2, 3, 4, 5, 6, 7, 8))
 
-        $res = Invoke-PopZip -ExePath $testExe -Arguments @('--no-ui', $zip)
+        $res = Invoke-ClickZip -ExePath $testExe -Arguments @('--no-ui', $zip)
         Assert-True ($res.ExitCode -ne 0) 'Corrupt zip returned non-zero exit code'
-        $tmpDirs = Get-ChildItem -LiteralPath $dir -Directory -Force | Where-Object { $_.Name -like '.popzip-tmp-*' }
+        $tmpDirs = Get-ChildItem -LiteralPath $dir -Directory -Force | Where-Object { $_.Name -like '.clickzip-tmp-*' }
         Assert-True ($tmpDirs.Count -eq 0) 'Zero staging dirs left behind'
     }
 
@@ -344,10 +344,10 @@ try {
         }
         [System.IO.File]::WriteAllBytes($zip, $bytes)
 
-        $res = Invoke-PopZip -ExePath $testExe -Arguments @('--no-ui', $zip)
+        $res = Invoke-ClickZip -ExePath $testExe -Arguments @('--no-ui', $zip)
         Assert-True ($res.ExitCode -ne 0) 'Encrypted zip returned non-zero exit code'
         Assert-True ($res.StdErr -match 'password-protected') "Friendly message expected, got: $($res.StdErr)"
-        $tmpDirs = Get-ChildItem -LiteralPath $dir -Directory -Force | Where-Object { $_.Name -like '.popzip-tmp-*' }
+        $tmpDirs = Get-ChildItem -LiteralPath $dir -Directory -Force | Where-Object { $_.Name -like '.clickzip-tmp-*' }
         Assert-True ($tmpDirs.Count -eq 0) 'Zero staging dirs left behind'
     }
 
@@ -361,7 +361,7 @@ try {
         $zip = Join-Path $dir 'batch.zip'
         New-TestZip -ZipPath $zip -Files $files
 
-        $res = Invoke-PopZip -ExePath $testExe -Arguments @('--no-ui', $zip)
+        $res = Invoke-ClickZip -ExePath $testExe -Arguments @('--no-ui', $zip)
         Assert-True ($res.ExitCode -eq 0) "ExitCode=$($res.ExitCode)"
         $extractedFiles = Get-ChildItem -LiteralPath (Join-Path $dir 'pack') -Recurse -File
         Assert-True ($extractedFiles.Count -eq 200) "Expected 200 files, got $($extractedFiles.Count)"
@@ -369,13 +369,13 @@ try {
 
     Run-Test '15_Install_And_Uninstall_Roundtrip' {
         param($dir)
-        $installDir = Join-Path $env:LOCALAPPDATA 'PopZip'
+        $installDir = Join-Path $env:LOCALAPPDATA 'ClickZip'
         if ((Test-Path -LiteralPath $installDir) -and -not $ForceInstallRoundtrip) {
-            Write-Host '  (Skipping Test 15: existing PopZip installation detected; pass -ForceInstallRoundtrip to run)'
+            Write-Host '  (Skipping Test 15: existing ClickZip installation detected; pass -ForceInstallRoundtrip to run)'
             return
         }
 
-        $installedExe = Join-Path $installDir 'PopZip.exe'
+        $installedExe = Join-Path $installDir 'ClickZip.exe'
         $installedUninstallPs1 = Join-Path $installDir 'uninstall.ps1'
 
         $didInstall = $false
@@ -383,25 +383,25 @@ try {
             & $installPs1 -NoPrompt | Out-Null
             $didInstall = $true
 
-            Assert-True (Test-Path -LiteralPath $installedExe) 'Installed PopZip.exe exists'
+            Assert-True (Test-Path -LiteralPath $installedExe) 'Installed ClickZip.exe exists'
             Assert-True (Test-Path -LiteralPath $installedUninstallPs1) 'Installed uninstall.ps1 exists'
-            Assert-True (Test-Path -LiteralPath 'HKCU:\Software\Classes\PopZip.ZipFile\shell\open\command') 'ProgID open command registered'
-            Assert-True (Test-Path -LiteralPath 'HKCU:\Software\Classes\Applications\PopZip.exe\shell\open\command') 'Applications command registered'
-            Assert-True (Test-Path -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PopZip') 'Uninstall entry registered'
+            Assert-True (Test-Path -LiteralPath 'HKCU:\Software\Classes\ClickZip.ZipFile\shell\open\command') 'ProgID open command registered'
+            Assert-True (Test-Path -LiteralPath 'HKCU:\Software\Classes\Applications\ClickZip.exe\shell\open\command') 'Applications command registered'
+            Assert-True (Test-Path -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ClickZip') 'Uninstall entry registered'
 
-            $openWithProp = (Get-Item -LiteralPath 'HKCU:\Software\Classes\.zip\OpenWithProgids').GetValue('PopZip.ZipFile', $null)
-            Assert-True ($null -ne $openWithProp) 'OpenWithProgids has PopZip.ZipFile'
+            $openWithProp = (Get-Item -LiteralPath 'HKCU:\Software\Classes\.zip\OpenWithProgids').GetValue('ClickZip.ZipFile', $null)
+            Assert-True ($null -ne $openWithProp) 'OpenWithProgids has ClickZip.ZipFile'
 
-            $regAppProp = (Get-Item -LiteralPath 'HKCU:\Software\RegisteredApplications').GetValue('PopZip', $null)
-            Assert-True ($regAppProp -eq 'Software\PopZip\Capabilities') 'RegisteredApplications has PopZip'
+            $regAppProp = (Get-Item -LiteralPath 'HKCU:\Software\RegisteredApplications').GetValue('ClickZip', $null)
+            Assert-True ($regAppProp -eq 'Software\ClickZip\Capabilities') 'RegisteredApplications has ClickZip'
 
-            $iconVal = (Get-Item -LiteralPath 'HKCU:\Software\Classes\PopZip.ZipFile\DefaultIcon').GetValue('', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+            $iconVal = (Get-Item -LiteralPath 'HKCU:\Software\Classes\ClickZip.ZipFile\DefaultIcon').GetValue('', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
             Assert-True ($iconVal -eq '%SystemRoot%\System32\zipfldr.dll,0') "DefaultIcon value expected, got: $iconVal"
 
             $zip = Join-Path $dir 'smoke.zip'
             New-TestZip -ZipPath $zip -Files @{ 'hello/world.txt' = 'installed-ok' }
-            $res = Invoke-PopZip -ExePath $installedExe -Arguments @('--no-ui', $zip)
-            Assert-True ($res.ExitCode -eq 0) "Installed PopZip.exe exit=$($res.ExitCode)"
+            $res = Invoke-ClickZip -ExePath $installedExe -Arguments @('--no-ui', $zip)
+            Assert-True ($res.ExitCode -eq 0) "Installed ClickZip.exe exit=$($res.ExitCode)"
             Assert-True (Test-Path -LiteralPath (Join-Path $dir 'hello\world.txt')) 'Installed exe extracted smoke zip'
 
             # Exercise self-delete path by running the installed uninstall.ps1 directly.
@@ -417,16 +417,16 @@ try {
             }
 
             Assert-True (-not (Test-Path -LiteralPath $installDir)) 'Install dir self-deleted cleanly'
-            Assert-True (-not (Test-Path -LiteralPath 'HKCU:\Software\Classes\PopZip.ZipFile')) 'ProgID removed'
-            Assert-True (-not (Test-Path -LiteralPath 'HKCU:\Software\Classes\Applications\PopZip.exe')) 'Applications key removed'
-            Assert-True (-not (Test-Path -LiteralPath 'HKCU:\Software\PopZip')) 'Capabilities key removed'
-            Assert-True (-not (Test-Path -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PopZip')) 'Uninstall key removed'
+            Assert-True (-not (Test-Path -LiteralPath 'HKCU:\Software\Classes\ClickZip.ZipFile')) 'ProgID removed'
+            Assert-True (-not (Test-Path -LiteralPath 'HKCU:\Software\Classes\Applications\ClickZip.exe')) 'Applications key removed'
+            Assert-True (-not (Test-Path -LiteralPath 'HKCU:\Software\ClickZip')) 'Capabilities key removed'
+            Assert-True (-not (Test-Path -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ClickZip')) 'Uninstall key removed'
 
-            $openWithAfter = (Get-Item -LiteralPath 'HKCU:\Software\Classes\.zip\OpenWithProgids').GetValue('PopZip.ZipFile', $null)
-            Assert-True ($null -eq $openWithAfter) 'OpenWithProgids PopZip.ZipFile removed'
+            $openWithAfter = (Get-Item -LiteralPath 'HKCU:\Software\Classes\.zip\OpenWithProgids').GetValue('ClickZip.ZipFile', $null)
+            Assert-True ($null -eq $openWithAfter) 'OpenWithProgids ClickZip.ZipFile removed'
 
-            $regAppAfter = (Get-Item -LiteralPath 'HKCU:\Software\RegisteredApplications').GetValue('PopZip', $null)
-            Assert-True ($null -eq $regAppAfter) 'RegisteredApplications PopZip removed'
+            $regAppAfter = (Get-Item -LiteralPath 'HKCU:\Software\RegisteredApplications').GetValue('ClickZip', $null)
+            Assert-True ($null -eq $regAppAfter) 'RegisteredApplications ClickZip removed'
             $didInstall = $false
         }
         finally {
@@ -442,7 +442,7 @@ try {
         New-TestZip -ZipPath $zip -Files @{
             './proj/a.txt' = 'kept-content'
         }
-        $res = Invoke-PopZip -ExePath $testExe -Arguments @('--no-ui', $zip)
+        $res = Invoke-ClickZip -ExePath $testExe -Arguments @('--no-ui', $zip)
         Assert-True ($res.ExitCode -eq 0) "ExitCode=$($res.ExitCode) Err=$($res.StdErr)"
         $expected = Join-Path $dir 'proj\a.txt'
         Assert-True (Test-Path -LiteralPath $expected) 'proj/a.txt extracted cleanly'
@@ -455,7 +455,7 @@ try {
         New-Item -ItemType Directory -Path $sub1 -Force | Out-Null
         $zip1 = Join-Path $sub1 'dots-folder.zip'
         New-TestZip -ZipPath $zip1 -Files @{ '.../a.txt' = 'inside-dots' }
-        $res1 = Invoke-PopZip -ExePath $testExe -Arguments @('--no-ui', $zip1)
+        $res1 = Invoke-ClickZip -ExePath $testExe -Arguments @('--no-ui', $zip1)
         Assert-True ($res1.ExitCode -eq 0) "Folder dots ExitCode=$($res1.ExitCode) Err=$($res1.StdErr)"
         Assert-True ((Get-Content -LiteralPath (Join-Path $sub1 'item\a.txt') -Raw) -eq 'inside-dots') 'Sanitized folder retained file'
 
@@ -463,7 +463,7 @@ try {
         New-Item -ItemType Directory -Path $sub2 -Force | Out-Null
         $zip2 = Join-Path $sub2 'dots-file.zip'
         New-TestZip -ZipPath $zip2 -Files @{ '...' = 'dot-file-body' }
-        $res2 = Invoke-PopZip -ExePath $testExe -Arguments @('--no-ui', $zip2)
+        $res2 = Invoke-ClickZip -ExePath $testExe -Arguments @('--no-ui', $zip2)
         Assert-True ($res2.ExitCode -eq 0) "File dots ExitCode=$($res2.ExitCode) Err=$($res2.StdErr)"
         Assert-True ((Get-Content -LiteralPath (Join-Path $sub2 'item') -Raw) -eq 'dot-file-body') 'Sanitized single file retained content'
     }
@@ -477,11 +477,11 @@ try {
         $zip = Join-Path $dir 'longpath.zip'
         New-TestZip -ZipPath $zip -Files @{ $entryPath = 'long-path-ok' }
 
-        $res = Invoke-PopZip -ExePath $testExe -Arguments @('--no-ui', $zip)
+        $res = Invoke-ClickZip -ExePath $testExe -Arguments @('--no-ui', $zip)
         Assert-True ($res.ExitCode -eq 0) "ExitCode=$($res.ExitCode) Err=$($res.StdErr)"
         $expected = Join-Path $dir "deep\$segA\$segB\$segC\longfile.txt"
         Assert-True ($expected.Length -gt 280) "Expected path length > 280, got $($expected.Length)"
-        $body = [PopZipTestWin32.FsHelper]::ReadUtf8LongPath($expected)
+        $body = [ClickZipTestWin32.FsHelper]::ReadUtf8LongPath($expected)
         Assert-True ($body -eq 'long-path-ok') "Long path file content mismatch: $body"
     }
 
@@ -491,7 +491,7 @@ try {
         New-TestZip -ZipPath $zip -Files @{ 'payload.txt' = 'from-web' }
         Set-Content -LiteralPath $zip -Stream 'Zone.Identifier' -Value "[ZoneTransfer]`r`nZoneId=3"
 
-        $res = Invoke-PopZip -ExePath $testExe -Arguments @('--no-ui', $zip)
+        $res = Invoke-ClickZip -ExePath $testExe -Arguments @('--no-ui', $zip)
         Assert-True ($res.ExitCode -eq 0) "ExitCode=$($res.ExitCode) Err=$($res.StdErr)"
         $extracted = Join-Path $dir 'payload.txt'
         Assert-True (Test-Path -LiteralPath $extracted) 'payload.txt extracted'
@@ -523,7 +523,7 @@ try {
         }
         [System.IO.File]::WriteAllBytes($zip, $bytes)
 
-        $res = Invoke-PopZip -ExePath $testExe -Arguments @('--no-ui', $zip)
+        $res = Invoke-ClickZip -ExePath $testExe -Arguments @('--no-ui', $zip)
         Assert-True ($res.ExitCode -eq 0) "ExitCode=$($res.ExitCode) Err=$($res.StdErr)"
 
         $oemCp = [System.Globalization.CultureInfo]::CurrentCulture.TextInfo.OEMCodePage
@@ -546,7 +546,7 @@ try {
             'a*.txt' = 'second'
         }
 
-        $res = Invoke-PopZip -ExePath $testExe -Arguments @('--no-ui', $zip)
+        $res = Invoke-ClickZip -ExePath $testExe -Arguments @('--no-ui', $zip)
         Assert-True ($res.ExitCode -eq 0) "ExitCode=$($res.ExitCode) Err=$($res.StdErr)"
         $outFolder = Join-Path $dir 'dups'
         $files = Get-ChildItem -LiteralPath $outFolder -File | Sort-Object Name
