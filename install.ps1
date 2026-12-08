@@ -72,6 +72,7 @@ $tempFiles = @()
 
 try {
     $csPath = $null
+    $icoPath = $null
     $localUninstallPs1 = $null
     $localUninstallCmd = $null
 
@@ -82,6 +83,9 @@ try {
         $csPath = (Resolve-Path -LiteralPath $SourceFile).Path
         $srcDir = Split-Path -Parent $csPath
         $repoGuess = Split-Path -Parent $srcDir
+        if (Test-Path -LiteralPath (Join-Path $repoGuess 'assets\clickzip.ico')) {
+            $icoPath = Join-Path $repoGuess 'assets\clickzip.ico'
+        }
         if (Test-Path -LiteralPath (Join-Path $repoGuess 'uninstall.ps1')) {
             $localUninstallPs1 = Join-Path $repoGuess 'uninstall.ps1'
         }
@@ -91,6 +95,9 @@ try {
     }
     elseif ($PSScriptRoot -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'src\ClickZip.cs'))) {
         $csPath = Join-Path $PSScriptRoot 'src\ClickZip.cs'
+        if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'assets\clickzip.ico')) {
+            $icoPath = Join-Path $PSScriptRoot 'assets\clickzip.ico'
+        }
         if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'uninstall.ps1')) {
             $localUninstallPs1 = Join-Path $PSScriptRoot 'uninstall.ps1'
         }
@@ -109,6 +116,16 @@ try {
         }
         catch {
             throw "Could not download src/ClickZip.cs from GitHub ($($_.Exception.Message)). If the repository is private, click Code -> Download ZIP on GitHub, extract it, and double-click install.cmd."
+        }
+
+        $tempIco = Join-Path $env:TEMP ("ClickZip-" + [Guid]::NewGuid().ToString('N') + '.ico')
+        $tempFiles += $tempIco
+        try {
+            Invoke-WebRequest -UseBasicParsing -Uri "$baseUrl/assets/clickzip.ico" -OutFile $tempIco
+            $icoPath = $tempIco
+        }
+        catch {
+            Write-Warning 'Could not fetch assets/clickzip.ico; building without embedded icon.'
         }
     }
 
@@ -131,10 +148,13 @@ try {
         '/r:System.Drawing.dll',
         '/r:System.Windows.Forms.dll',
         '/r:System.IO.Compression.dll',
-        '/r:System.IO.Compression.FileSystem.dll',
-        "/out:$tempExe",
-        $csPath
+        '/r:System.IO.Compression.FileSystem.dll'
     )
+    if ($icoPath -and (Test-Path -LiteralPath $icoPath)) {
+        $compileArgs += "/win32icon:$icoPath"
+    }
+    $compileArgs += "/out:$tempExe"
+    $compileArgs += $csPath
 
     Write-Host 'Building ClickZip.exe...'
     $compileOutput = & $cscPath @compileArgs 2>&1
@@ -178,6 +198,7 @@ try {
 
     $appKey = 'HKCU:\Software\Classes\Applications\ClickZip.exe'
     Set-RegistryStringValue -KeyPath $appKey -Name 'FriendlyAppName' -Value 'ClickZip'
+    Set-RegistryStringValue -KeyPath $appKey -Name 'ApplicationIcon' -Value "$exePath,0"
     Set-RegistryStringValue -KeyPath "$appKey\SupportedTypes" -Name '.zip' -Value ''
     Set-RegistryStringValue -KeyPath "$appKey\shell\open\command" -Name '' -Value "`"$exePath`" `"%1`""
 
@@ -195,7 +216,7 @@ try {
     Set-RegistryStringValue -KeyPath $uninstallKey -Name 'Publisher' -Value 'spirouzi'
     Set-RegistryStringValue -KeyPath $uninstallKey -Name 'DisplayVersion' -Value '0.1.0'
     Set-RegistryStringValue -KeyPath $uninstallKey -Name 'InstallLocation' -Value $installDir
-    Set-RegistryStringValue -KeyPath $uninstallKey -Name 'DisplayIcon' -Value "$env:SystemRoot\System32\zipfldr.dll,0"
+    Set-RegistryStringValue -KeyPath $uninstallKey -Name 'DisplayIcon' -Value "$exePath,0"
     Set-RegistryStringValue -KeyPath $uninstallKey -Name 'UninstallString' -Value "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$installedUninstallPs1`""
     Set-RegistryDWordValue -KeyPath $uninstallKey -Name 'NoModify' -Value 1
     Set-RegistryDWordValue -KeyPath $uninstallKey -Name 'NoRepair' -Value 1

@@ -1,3 +1,5 @@
+<p><img src="assets/clickzip.svg" width="56" alt="ClickZip icon"></p>
+
 # ClickZip
 
 Double-click to unzip `.zip` files on Windows 10/11, just like macOS Archive Utility.

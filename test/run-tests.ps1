@@ -4,11 +4,13 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $csPath = Join-Path $repoRoot 'src\ClickZip.cs'
+$icoPath = Join-Path $repoRoot 'assets\clickzip.ico'
 $installPs1 = Join-Path $repoRoot 'install.ps1'
 $uninstallPs1 = Join-Path $repoRoot 'uninstall.ps1'
 
@@ -140,10 +142,22 @@ function Run-Test {
 
 try {
     Write-Host "Compiling ClickZip.cs with $cscPath..."
-    $compileOut = & $cscPath '/nologo' '/target:winexe' '/optimize+' '/platform:anycpu' `
-        '/r:System.dll' '/r:System.Core.dll' '/r:System.Drawing.dll' '/r:System.Windows.Forms.dll' `
-        '/r:System.IO.Compression.dll' '/r:System.IO.Compression.FileSystem.dll' `
-        "/out:$testExe" $csPath 2>&1
+    $testCompileArgs = @(
+        '/nologo',
+        '/target:winexe',
+        '/optimize+',
+        '/platform:anycpu',
+        '/r:System.dll',
+        '/r:System.Core.dll',
+        '/r:System.Drawing.dll',
+        '/r:System.Windows.Forms.dll',
+        '/r:System.IO.Compression.dll',
+        '/r:System.IO.Compression.FileSystem.dll',
+        "/win32icon:$icoPath",
+        "/out:$testExe",
+        $csPath
+    )
+    $compileOut = & $cscPath @testCompileArgs 2>&1
     if ($LASTEXITCODE -ne 0) {
         throw "Compile error:`n$($compileOut | Out-String)"
     }
@@ -553,6 +567,19 @@ try {
         Assert-True ($files.Count -eq 2) "Expected 2 files without overwrite, got $($files.Count)"
         $contents = @((Get-Content -LiteralPath $files[0].FullName -Raw), (Get-Content -LiteralPath $files[1].FullName -Raw))
         Assert-True (($contents -contains 'first') -and ($contents -contains 'second')) 'Both colliding entry contents preserved'
+    }
+
+    Run-Test '22_EmbeddedAppIcon' {
+        param($dir)
+        Assert-True (Test-Path -LiteralPath $icoPath) 'assets/clickzip.ico exists'
+        $extracted = [System.Drawing.Icon]::ExtractAssociatedIcon($testExe)
+        Assert-True ($null -ne $extracted) 'Extracted associated icon is not null'
+        try {
+            Assert-True ($extracted.Width -gt 0 -and $extracted.Height -gt 0) 'Extracted icon has positive dimensions'
+        }
+        finally {
+            $extracted.Dispose()
+        }
     }
 }
 finally {

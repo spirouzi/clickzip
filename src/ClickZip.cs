@@ -345,6 +345,7 @@ namespace ClickZip
         private readonly Label statusLabel;
         private readonly Button cancelButton;
         private readonly System.Windows.Forms.Timer pollTimer;
+        private readonly Icon appIcon;
 
         public ProgressForm(ExtractionProgress progressState, string initialName)
         {
@@ -362,6 +363,18 @@ namespace ClickZip
             StartPosition = FormStartPosition.CenterScreen;
             Text = "ClickZip";
             ClientSize = new Size(376, 114);
+
+            try
+            {
+                appIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+                if (appIcon != null)
+                {
+                    Icon = appIcon;
+                }
+            }
+            catch
+            {
+            }
 
             titleLabel = new Label();
             titleLabel.AutoEllipsis = true;
@@ -471,9 +484,16 @@ namespace ClickZip
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing && pollTimer != null)
+            if (disposing)
             {
-                pollTimer.Dispose();
+                if (pollTimer != null)
+                {
+                    pollTimer.Dispose();
+                }
+                if (appIcon != null)
+                {
+                    appIcon.Dispose();
+                }
             }
             base.Dispose(disposing);
         }
