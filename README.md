@@ -15,13 +15,13 @@ Double-click to unzip `.zip` files on Windows 10/11, just like macOS Archive Uti
 
 ## Install
 
-### Option A: Download from GitHub (works for private or public repos)
+### Option A: Download from GitHub
 
 1. Click **Code -> Download ZIP** on this repo page.
 2. Right-click the downloaded `.zip`, click **Extract All...**, and open the extracted folder.
 3. Double-click **`install.cmd`**. *(If Windows warns about running a downloaded script, click **More info -> Run anyway**.)*
 
-### Option B: One-line PowerShell install (when the repo is public)
+### Option B: One-line PowerShell install
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/spirouzi/clickzip/main/install.ps1 | iex"
